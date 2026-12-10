@@ -1,0 +1,51 @@
+import { Palette } from "std-widgets.slint";
+
+// Apple system colors (macOS / iOS), following the Windows light/dark setting.
+export global Theme {
+    // 0 = follow Windows, 1 = light, 2 = dark
+    in property <int> appearance;
+    out property <bool> dark: appearance == 1 ? false : appearance == 2 ? true : Palette.color-scheme == ColorScheme.dark;
+
+    out property <color> bg: dark ? #1c1c1e : #f2f2f7;
+    out property <color> card: dark ? #2c2c2e : #ffffff;
+    out property <color> hairline: dark ? #ffffff10 : #0000000d;
+    out property <color> separator: dark ? #3a3a3c : #e5e5ea;
+    out property <color> hover: dark ? #ffffff0c : #00000008;
+    out property <color> pressed: dark ? #ffffff18 : #00000012;
+
+    out property <color> label: dark ? #f5f5f7 : #1d1d1f;
+    out property <color> secondary: dark ? #a1a1a6 : #6e6e73;
+    out property <color> tertiary: dark ? #636366 : #aeaeb2;
+
+    out property <color> accent: dark ? #0a84ff : #007aff;
+    out property <color> green: dark ? #30d158 : #34c759;
+    out property <color> orange: dark ? #ff9f0a : #ff9500;
+    out property <color> red: dark ? #ff453a : #ff3b30;
+
+    out property <color> fill: dark ? #3a3a3c : #e8e8ed;
+    out property <color> field: dark ? #1c1c1e : #ffffff;
+    out property <color> field-border: dark ? #48484a : #d2d2d7;
+    out property <color> toggle-off: dark ? #39393d : #e2e2e7;
+    out property <color> shadow: dark ? #00000070 : #00000018;
+    out property <color> light-zoom: dark ? #4b4b4f : #d5d5d8;
+
+    out property <string> mono: "Cascadia Mono";
+}
+
+// Line icons on a 24x24 grid (Feather-style, MIT).
+export global Icons {
+    out property <string> power: "M18.36 6.64a9 9 0 1 1-12.73 0M12 2v10";
+    out property <string> check: "M20 6L9 17l-5-5";
+    out property <string> chevron-right: "M9 18l6-6-6-6";
+    out property <string> chevron-left: "M15 18l-6-6 6-6";
+    out property <string> plus: "M12 5v14M5 12h14";
+    out property <string> arrow-up: "M12 19V5M5 12l7-7 7 7";
+    out property <string> arrow-down: "M12 5v14M19 12l-7 7-7-7";
+    out property <string> info: "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20M12 16v-4M12 8h.01";
+    out property <string> sliders: "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6";
+    out property <string> bolt: "M13 2L3 14h9l-1 8 10-12h-9l1-8z";
+    out property <string> download: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3";
+    out property <string> close: "M7 7l10 10M17 7L7 17";
+    out property <string> minimize: "M6 12h12";
+    out property <string> globe: "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20M2 12h20M12 2a15.3 15.3 0 0 1 4 10a15.3 15.3 0 0 1-4 10a15.3 15.3 0 0 1-4-10a15.3 15.3 0 0 1 4-10z";
+}

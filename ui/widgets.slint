@@ -1,0 +1,427 @@
+import { Theme, Icons } from "theme.slint";
+
+export component Glyph inherits Path {
+    in property <color> tint: Theme.label;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: root.tint;
+    stroke-width: 2px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    fill: transparent;
+}
+
+// Inset-grouped list card (macOS System Settings / iOS Settings).
+export component Card inherits Rectangle {
+    background: Theme.card;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.hairline;
+    clip: true;
+    VerticalLayout {
+        @children
+    }
+}
+
+export component SectionHeader inherits HorizontalLayout {
+    in property <string> text;
+    padding-left: 6px;
+    padding-right: 4px;
+    padding-top: 14px;
+    padding-bottom: 6px;
+    spacing: 6px;
+    Text {
+        text: root.text;
+        font-size: 12px;
+        font-weight: 600;
+        color: Theme.secondary;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+    }
+    @children
+}
+
+export component Footer inherits HorizontalLayout {
+    in property <string> text;
+    padding-left: 6px;
+    padding-right: 6px;
+    padding-top: 6px;
+    Text {
+        text: root.text;
+        font-size: 11px;
+        color: Theme.secondary;
+        wrap: word-wrap;
+        horizontal-stretch: 1;
+    }
+}
+
+export component Row inherits Rectangle {
+    in property <string> label;
+    in property <string> sub;
+    in property <bool> last;
+    in property <bool> clickable;
+    in property <bool> chevron;
+    in property <bool> centered;
+    in property <color> label-color: Theme.label;
+    callback clicked();
+
+    min-height: root.sub == "" ? 38px : 48px;
+    background: !root.clickable ? transparent : ta.pressed ? Theme.pressed : ta.has-hover ? Theme.hover : transparent;
+
+    ta := TouchArea {
+        enabled: root.clickable;
+        mouse-cursor: root.clickable ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            root.clicked();
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 12px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 1px;
+            Text {
+                text: root.label;
+                color: root.label-color;
+                font-size: 13px;
+                overflow: elide;
+                horizontal-alignment: root.centered ? TextHorizontalAlignment.center : TextHorizontalAlignment.left;
+            }
+            if root.sub != "": Text {
+                text: root.sub;
+                color: Theme.secondary;
+                font-size: 11px;
+                overflow: elide;
+            }
+        }
+        @children
+        if root.chevron: VerticalLayout {
+            alignment: center;
+            Glyph {
+                commands: Icons.chevron-right;
+                tint: Theme.tertiary;
+                width: 11px;
+                height: 11px;
+                stroke-width: 2px;
+            }
+        }
+    }
+
+    if !root.last: Rectangle {
+        x: 14px;
+        y: root.height - 1px;
+        width: root.width - 14px;
+        height: 1px;
+        background: Theme.separator;
+    }
+}
+
+// iOS-style switch.
+export component Toggle inherits Rectangle {
+    in-out property <bool> checked;
+    callback toggled(bool);
+    width: 38px;
+    height: 22px;
+    border-radius: self.height / 2;
+    background: root.checked ? Theme.green : Theme.toggle-off;
+    animate background { duration: 180ms; }
+
+    Rectangle {
+        width: root.height - 4px;
+        height: self.width;
+        y: 2px;
+        x: root.checked ? root.width - self.width - 2px : 2px;
+        border-radius: self.width / 2;
+        background: white;
+        drop-shadow-blur: 3px;
+        drop-shadow-offset-y: 1px;
+        drop-shadow-color: #00000045;
+        animate x {
+            duration: 180ms;
+            easing: ease-out;
+        }
+    }
+
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+}
+
+// macOS segmented control.
+export component Segmented inherits Rectangle {
+    in property <[string]> options;
+    in-out property <int> selected;
+    callback changed(int);
+    property <length> seg: (self.width - 4px) / max(1, root.options.length);
+    width: 168px;
+    height: 24px;
+    border-radius: 7px;
+    background: Theme.fill;
+
+    Rectangle {
+        x: 2px + root.selected * root.seg;
+        y: 2px;
+        width: root.seg;
+        height: root.height - 4px;
+        border-radius: 5px;
+        background: Theme.dark ? #636366 : #ffffff;
+        drop-shadow-blur: 2px;
+        drop-shadow-offset-y: 1px;
+        drop-shadow-color: #00000030;
+        animate x {
+            duration: 180ms;
+            easing: ease-out;
+        }
+    }
+
+    for opt[i] in root.options: Rectangle {
+        x: 2px + i * root.seg;
+        width: root.seg;
+        height: root.height;
+        Text {
+            width: 100%;
+            height: 100%;
+            text: opt;
+            font-size: 12px;
+            font-weight: root.selected == i ? 600 : 400;
+            color: Theme.label;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                root.selected = i;
+                root.changed(i);
+            }
+        }
+    }
+}
+
+// Wraps an accessory so it stays vertically centered inside a Row.
+export component Trailing inherits VerticalLayout {
+    alignment: center;
+    @children
+}
+
+export component Field inherits Rectangle {
+    in-out property <string> text;
+    callback accepted();
+    width: 72px;
+    height: 24px;
+    border-radius: 6px;
+    background: Theme.field;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.field-border;
+
+    input := TextInput {
+        x: 8px;
+        width: parent.width - 16px;
+        height: parent.height;
+        text <=> root.text;
+        color: Theme.label;
+        font-size: 13px;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        input-type: number;
+        single-line: true;
+        accepted => {
+            root.accepted();
+        }
+    }
+}
+
+export component PushButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary;
+    in property <bool> enabled: true;
+    in property <length> base-width: 90px;
+    callback clicked();
+
+    height: 30px;
+    min-width: root.base-width;
+    border-radius: 7px;
+    background: root.primary ? (ta.pressed ? Theme.accent.darker(0.15) : Theme.accent) : (ta.pressed ? Theme.pressed : Theme.fill);
+    opacity: root.enabled ? 1 : 0.45;
+    drop-shadow-blur: root.primary ? 2px : 0px;
+    drop-shadow-offset-y: 1px;
+    drop-shadow-color: Theme.shadow;
+
+    Text {
+        width: 100%;
+        height: 100%;
+        text: root.text;
+        color: root.primary ? white : Theme.label;
+        font-size: 13px;
+        font-weight: 500;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component IconButton inherits Rectangle {
+    in property <string> icon;
+    in property <color> tint: Theme.secondary;
+    in property <length> icon-size: 16px;
+    callback clicked();
+    width: 28px;
+    height: 24px;
+    border-radius: 6px;
+    background: ta.pressed ? Theme.pressed : ta.has-hover ? Theme.hover : transparent;
+
+    Glyph {
+        commands: root.icon;
+        tint: root.tint;
+        width: root.icon-size;
+        height: root.icon-size;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        stroke-width: 1.8px;
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component TextButton inherits Rectangle {
+    in property <string> text;
+    in property <color> tint: Theme.accent;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 22px;
+    width: t.preferred-width + 12px;
+    border-radius: 5px;
+    background: ta.pressed ? Theme.pressed : ta.has-hover && root.enabled ? Theme.hover : transparent;
+
+    t := Text {
+        x: 6px;
+        height: 100%;
+        text: root.text;
+        color: root.enabled ? root.tint : Theme.tertiary;
+        font-size: 12px;
+        font-weight: 500;
+        vertical-alignment: center;
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component Pill inherits Rectangle {
+    in property <string> text;
+    in property <int> level;
+    property <color> tone: root.level == 1 ? Theme.green : root.level == 2 ? Theme.orange : root.level == 3 ? Theme.red : Theme.secondary;
+    height: 18px;
+    width: t.preferred-width + 14px;
+    border-radius: 9px;
+    background: root.tone.with-alpha(0.14);
+    t := Text {
+        x: 7px;
+        height: 100%;
+        text: root.text;
+        color: root.tone;
+        font-size: 11px;
+        font-weight: 600;
+        vertical-alignment: center;
+    }
+}
+
+component Light inherits Rectangle {
+    in property <color> base;
+    in property <color> edge;
+    in property <string> glyph;
+    in property <bool> show-glyph;
+    in property <color> glyph-color;
+    in property <bool> enabled: true;
+    out property <bool> hovered: ta.has-hover;
+    callback clicked();
+    width: 12px;
+    height: 12px;
+    border-radius: 6px;
+    background: ta.pressed && root.enabled ? root.base.darker(0.2) : root.base;
+    border-width: 1px;
+    border-color: root.edge;
+
+    if root.show-glyph && root.enabled: Glyph {
+        commands: root.glyph;
+        tint: root.glyph-color;
+        width: 100%;
+        height: 100%;
+        stroke-width: 1.4px;
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// macOS window controls. Zoom is disabled because the window has a fixed size,
+// just like a fixed-size Mac window.
+export component TrafficLights inherits Rectangle {
+    callback close();
+    callback minimize();
+    width: 52px;
+    height: 12px;
+
+    area := TouchArea { }
+    property <bool> show: area.has-hover || l-close.hovered || l-min.hovered || l-zoom.hovered;
+
+    l-close := Light {
+        x: 0px;
+        base: #ff5f57;
+        edge: #e0443e;
+        glyph: Icons.close;
+        glyph-color: #6b0a06;
+        show-glyph: root.show;
+        clicked => {
+            root.close();
+        }
+    }
+
+    l-min := Light {
+        x: 20px;
+        base: #febc2e;
+        edge: #dea123;
+        glyph: Icons.minimize;
+        glyph-color: #8a5100;
+        show-glyph: root.show;
+        clicked => {
+            root.minimize();
+        }
+    }
+
+    l-zoom := Light {
+        x: 40px;
+        base: Theme.light-zoom;
+        edge: Theme.light-zoom.darker(0.08);
+        enabled: false;
+    }
+}

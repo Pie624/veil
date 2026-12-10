@@ -1,0 +1,1060 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme, Icons } from "theme.slint";
+import {
+    Glyph, Card, SectionHeader, Footer, Row, Toggle, Trailing, Field,
+    PushButton, IconButton, TextButton, Pill, TrafficLights, Segmented
+} from "widgets.slint";
+
+export { Theme }
+
+export struct ServerItem {
+    name: string,
+    detail: string,
+    latency: string,
+    level: int,
+    selected: bool,
+}
+
+export struct KeyValue {
+    key: string,
+    value: string,
+}
+
+export global AppState {
+    // Navigation: 0 home, 1 settings, 2 add server, 3 server detail, 4 log
+    in-out property <int> page;
+    callback navigated(int, int);
+    public function navigate(to: int) {
+        navigated(page, to);
+        page = to;
+    }
+    public function back() {
+        navigate(page == 4 ? 1 : 0);
+    }
+
+    // Connection
+    in property <int> status; // 0 off, 1 connecting, 2 connected
+    in property <bool> has-error;
+    in property <string> status-title: "Not Connected";
+    in property <string> status-detail;
+    in property <string> latency;
+    in property <int> latency-level;
+    in property <string> up-speed: "0 B/s";
+    in property <string> down-speed: "0 B/s";
+    in property <string> up-total: "0 B";
+    in property <string> down-total: "0 B";
+    callback toggle-connection();
+
+    // Servers
+    in property <[ServerItem]> servers;
+    in property <bool> testing;
+    callback select-server(int);
+    callback open-detail(int);
+    callback test-latency();
+
+    // Add server
+    in-out property <string> import-text;
+    in property <string> import-message;
+    in property <bool> import-ok;
+    callback import-paste();
+    callback import-submit();
+    callback import-clash();
+
+    // Server detail
+    in-out property <string> detail-name;
+    in property <[KeyValue]> detail-rows;
+    in property <string> detail-message;
+    in-out property <bool> confirm-delete;
+    callback copy-link();
+    callback delete-server();
+
+    // Settings
+    in-out property <bool> launch-at-login;
+    in-out property <bool> auto-connect;
+    in-out property <bool> system-proxy;
+    in-out property <bool> allow-lan;
+    in-out property <string> socks-port;
+    in-out property <string> http-port;
+    in-out property <string> bypass;
+    in property <string> about;
+    in-out property <int> appearance;
+    callback appearance-changed(int);
+    in property <image> icon-preview;
+    in property <bool> icon-custom;
+    in property <string> icon-message;
+    callback choose-icon();
+    callback reset-icon();
+    in-out property <bool> tun;
+    in property <string> tun-message;
+    callback tun-toggled(bool);
+    in-out property <bool> cli-on-path;
+    in property <string> cli-message;
+    callback cli-path-toggled(bool);
+    callback launch-at-login-toggled(bool);
+    callback settings-edited();
+    callback open-data-folder();
+
+    // Log
+    in property <string> log-text;
+    callback copy-log();
+
+    // Window
+    callback close-window();
+    callback minimize-window();
+}
+
+// ---------------------------------------------------------------------------
+// Home
+// ---------------------------------------------------------------------------
+
+component PowerButton inherits Rectangle {
+    in property <int> status;
+    in property <bool> error;
+    callback clicked();
+    width: 92px;
+    height: 92px;
+
+    Rectangle {
+        border-radius: self.width / 2;
+        background: Theme.card;
+        border-width: 1px;
+        border-color: Theme.separator;
+        drop-shadow-blur: 12px;
+        drop-shadow-offset-y: 3px;
+        drop-shadow-color: Theme.shadow;
+    }
+
+    Rectangle {
+        border-radius: self.width / 2;
+        background: @linear-gradient(180deg, #4cdb6e 0%, #26ad46 100%);
+        opacity: root.status == 2 ? 1 : 0;
+        drop-shadow-blur: 18px;
+        drop-shadow-offset-y: 4px;
+        drop-shadow-color: #34c75970;
+        animate opacity {
+            duration: 300ms;
+            easing: ease-out;
+        }
+    }
+
+    if root.status == 1: Rectangle {
+        x: -7px;
+        y: -7px;
+        width: root.width + 14px;
+        height: root.height + 14px;
+        border-radius: self.width / 2;
+        border-width: 2.5px;
+        border-color: Theme.accent;
+        opacity: 0.2 + 0.8 * abs(sin(animation-tick() / 1ms * 0.3deg));
+    }
+
+    Glyph {
+        commands: Icons.power;
+        width: 38px;
+        height: 38px;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        stroke-width: 3px;
+        tint: root.status == 2 ? white : root.status == 1 ? Theme.accent : root.error ? Theme.red : Theme.secondary;
+        animate tint { duration: 250ms; }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+
+    Rectangle {
+        border-radius: self.width / 2;
+        background: ta.pressed ? #00000016 : transparent;
+    }
+}
+
+component SpeedTile inherits Rectangle {
+    in property <bool> up;
+    in property <string> title;
+    in property <string> speed;
+    in property <string> total;
+    in property <bool> active;
+    property <color> tone: root.up ? Theme.orange : Theme.accent;
+    height: 60px;
+    horizontal-stretch: 1;
+    background: Theme.card;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: Theme.hairline;
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 10px;
+        spacing: 10px;
+        Trailing {
+            Rectangle {
+                width: 30px;
+                height: 30px;
+                border-radius: 15px;
+                background: root.tone.with-alpha(0.14);
+                Glyph {
+                    commands: root.up ? Icons.arrow-up : Icons.arrow-down;
+                    tint: root.tone;
+                    width: 15px;
+                    height: 15px;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    stroke-width: 2.4px;
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 1px;
+            horizontal-stretch: 1;
+            Text {
+                text: root.speed;
+                font-size: 15px;
+                font-weight: 600;
+                color: root.active ? Theme.label : Theme.tertiary;
+                overflow: elide;
+            }
+            Text {
+                text: root.title + " · " + root.total;
+                font-size: 11px;
+                color: Theme.secondary;
+                overflow: elide;
+            }
+        }
+    }
+}
+
+component ServerRow inherits Rectangle {
+    in property <ServerItem> item;
+    callback clicked();
+    callback info();
+    height: 50px;
+    background: ta.pressed ? Theme.pressed : ta.has-hover ? Theme.hover : transparent;
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 8px;
+        spacing: 10px;
+        Trailing {
+            Rectangle {
+                width: 18px;
+                height: 18px;
+                border-radius: 9px;
+                background: root.item.selected ? Theme.accent : transparent;
+                border-width: root.item.selected ? 0px : 1.5px;
+                border-color: Theme.tertiary;
+                if root.item.selected: Glyph {
+                    commands: Icons.check;
+                    tint: white;
+                    width: 12px;
+                    height: 12px;
+                    x: 3px;
+                    y: 3px;
+                    stroke-width: 2.6px;
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 1px;
+            horizontal-stretch: 1;
+            Text {
+                text: root.item.name;
+                font-size: 13px;
+                font-weight: 500;
+                color: Theme.label;
+                overflow: elide;
+            }
+            Text {
+                text: root.item.detail;
+                font-size: 11px;
+                color: Theme.secondary;
+                overflow: elide;
+            }
+        }
+        if root.item.latency != "": Trailing {
+            Pill {
+                text: root.item.latency;
+                level: root.item.level;
+            }
+        }
+        Trailing {
+            IconButton {
+                icon: Icons.info;
+                tint: Theme.accent;
+                icon-size: 17px;
+                clicked => {
+                    root.info();
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        x: 42px;
+        y: root.height - 1px;
+        width: root.width - 42px;
+        height: 1px;
+        background: Theme.separator;
+    }
+}
+
+component AddRow inherits Rectangle {
+    callback clicked();
+    height: 40px;
+    background: ta.pressed ? Theme.pressed : ta.has-hover ? Theme.hover : transparent;
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        spacing: 10px;
+        Trailing {
+            Glyph {
+                commands: Icons.plus;
+                tint: Theme.accent;
+                width: 18px;
+                height: 18px;
+                stroke-width: 2.2px;
+            }
+        }
+        Text {
+            text: "Add Server…";
+            color: Theme.accent;
+            font-size: 13px;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+    }
+}
+
+component HomePage inherits Rectangle {
+    background: Theme.bg;
+    ScrollView {
+        content-width: self.visible-width;
+        content-height: col.preferred-height;
+        col := VerticalLayout {
+            width: root.width;
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-top: 4px;
+            padding-bottom: 16px;
+            spacing: 12px;
+
+            Card {
+                VerticalLayout {
+                    padding-top: 22px;
+                    padding-bottom: 18px;
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    HorizontalLayout {
+                        alignment: center;
+                        PowerButton {
+                            status: AppState.status;
+                            error: AppState.has-error;
+                            clicked => {
+                                AppState.toggle-connection();
+                            }
+                        }
+                    }
+                    Rectangle { height: 14px; }
+                    Text {
+                        text: AppState.status-title;
+                        font-size: 17px;
+                        font-weight: 600;
+                        color: Theme.label;
+                        horizontal-alignment: center;
+                    }
+                    Rectangle { height: 5px; }
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 6px;
+                        height: 18px;
+                        Text {
+                            text: AppState.status-detail;
+                            font-size: 12px;
+                            color: AppState.has-error ? Theme.red : Theme.secondary;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        if AppState.latency != "": Pill {
+                            text: AppState.latency;
+                            level: AppState.latency-level;
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 12px;
+                SpeedTile {
+                    up: true;
+                    title: "Upload";
+                    speed: AppState.up-speed;
+                    total: AppState.up-total;
+                    active: AppState.status == 2;
+                }
+                SpeedTile {
+                    up: false;
+                    title: "Download";
+                    speed: AppState.down-speed;
+                    total: AppState.down-total;
+                    active: AppState.status == 2;
+                }
+            }
+
+            VerticalLayout {
+                SectionHeader {
+                    text: "Servers";
+                    TextButton {
+                        text: AppState.testing ? "Testing…" : "Test Latency";
+                        enabled: !AppState.testing && AppState.servers.length > 0;
+                        clicked => {
+                            AppState.test-latency();
+                        }
+                    }
+                }
+                Card {
+                    for item[i] in AppState.servers: ServerRow {
+                        item: item;
+                        clicked => {
+                            AppState.select-server(i);
+                        }
+                        info => {
+                            AppState.open-detail(i);
+                        }
+                    }
+                    AddRow {
+                        clicked => {
+                            AppState.navigate(2);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Settings
+// ---------------------------------------------------------------------------
+
+component SettingsPage inherits Rectangle {
+    background: Theme.bg;
+    ScrollView {
+        content-width: self.visible-width;
+        content-height: col.preferred-height;
+        col := VerticalLayout {
+            width: root.width;
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-bottom: 18px;
+
+            SectionHeader { text: "General"; }
+            Card {
+                Row {
+                    label: "Appearance";
+                    Trailing {
+                        Segmented {
+                            options: ["Auto", "Light", "Dark"];
+                            selected <=> AppState.appearance;
+                            changed(i) => {
+                                AppState.appearance-changed(i);
+                            }
+                        }
+                    }
+                }
+                Row {
+                    label: "Launch at Login";
+                    Trailing {
+                        Toggle {
+                            checked <=> AppState.launch-at-login;
+                            toggled(v) => {
+                                AppState.launch-at-login-toggled(v);
+                            }
+                        }
+                    }
+                }
+                Row {
+                    label: "Connect When Veil Starts";
+                    last: true;
+                    Trailing {
+                        Toggle {
+                            checked <=> AppState.auto-connect;
+                            toggled => {
+                                AppState.settings-edited();
+                            }
+                        }
+                    }
+                }
+            }
+
+            SectionHeader { text: "Proxy"; }
+            Card {
+                Row {
+                    label: "Set as System Proxy";
+                    sub: "Browsers and most apps use it automatically";
+                    Trailing {
+                        Toggle {
+                            checked <=> AppState.system-proxy;
+                            toggled => {
+                                AppState.settings-edited();
+                            }
+                        }
+                    }
+                }
+                Row {
+                    label: "TUN Mode";
+                    sub: "Every app, even ones without proxy settings";
+                    Trailing {
+                        Toggle {
+                            checked <=> AppState.tun;
+                            toggled(v) => {
+                                AppState.tun-toggled(v);
+                            }
+                        }
+                    }
+                }
+                Row {
+                    label: "Allow LAN Devices";
+                    sub: "Let other devices on your network use it";
+                    Trailing {
+                        Toggle {
+                            checked <=> AppState.allow-lan;
+                            toggled => {
+                                AppState.settings-edited();
+                            }
+                        }
+                    }
+                }
+                Row {
+                    label: "SOCKS5 Port";
+                    Trailing {
+                        Field {
+                            text <=> AppState.socks-port;
+                            accepted => {
+                                AppState.settings-edited();
+                            }
+                        }
+                    }
+                }
+                Row {
+                    label: "HTTP Port";
+                    last: true;
+                    Trailing {
+                        Field {
+                            text <=> AppState.http-port;
+                            accepted => {
+                                AppState.settings-edited();
+                            }
+                        }
+                    }
+                }
+            }
+            Footer {
+                text: AppState.tun-message != "" ? AppState.tun-message : AppState.tun ? "TUN Mode runs Veil as administrator and sends all IPv4 traffic through the tunnel. IPv6 is paused while it's on." : "Apps that ignore the system proxy can be pointed at SOCKS5 127.0.0.1:" + AppState.socks-port + ".";
+            }
+
+            SectionHeader { text: "Bypass the Proxy For"; }
+            Card {
+                Rectangle {
+                    height: 84px;
+                    TextInput {
+                        x: 12px;
+                        y: 9px;
+                        width: parent.width - 24px;
+                        height: parent.height - 18px;
+                        text <=> AppState.bypass;
+                        single-line: false;
+                        wrap: word-wrap;
+                        font-size: 12px;
+                        font-family: Theme.mono;
+                        color: Theme.label;
+                    }
+                    if AppState.bypass == "": Text {
+                        x: 12px;
+                        y: 9px;
+                        text: "example.com\n203.0.113.0/24";
+                        font-size: 12px;
+                        font-family: Theme.mono;
+                        color: Theme.tertiary;
+                    }
+                }
+            }
+            Footer {
+                text: "One domain, IP or IP range per line. Your local network always connects directly.";
+            }
+
+            SectionHeader { text: "App Icon"; }
+            Card {
+                Rectangle {
+                    height: 60px;
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        spacing: 12px;
+                        Trailing {
+                            Image {
+                                source: AppState.icon-preview;
+                                width: 40px;
+                                height: 40px;
+                            }
+                        }
+                        Text {
+                            text: AppState.icon-custom ? "Custom Icon" : "Default Icon";
+                            font-size: 13px;
+                            color: Theme.label;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                            overflow: elide;
+                        }
+                        if AppState.icon-custom: Trailing {
+                            PushButton {
+                                text: "Reset";
+                                base-width: 58px;
+                                clicked => {
+                                    AppState.reset-icon();
+                                }
+                            }
+                        }
+                        Trailing {
+                            PushButton {
+                                text: "Choose…";
+                                base-width: 76px;
+                                clicked => {
+                                    AppState.choose-icon();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Footer {
+                text: AppState.icon-message != "" ? AppState.icon-message : "Changes the taskbar, tray and Veil.exe icon. PNG, JPG, BMP, GIF, ICO or WebP; square images look best.";
+            }
+
+            SectionHeader { text: "Command Line"; }
+            Card {
+                Row {
+                    label: "Use “veil” in Terminal";
+                    sub: "veil on, veil off, veil status and more";
+                    last: true;
+                    Trailing {
+                        Toggle {
+                            checked <=> AppState.cli-on-path;
+                            toggled(v) => {
+                                AppState.cli-path-toggled(v);
+                            }
+                        }
+                    }
+                }
+            }
+            Footer {
+                text: AppState.cli-message != "" ? AppState.cli-message : "Adds Veil's folder to your PATH. Run veil help to see every command.";
+            }
+
+            Rectangle { height: 16px; }
+            Card {
+                Row {
+                    label: "Xray Log";
+                    clickable: true;
+                    chevron: true;
+                    clicked => {
+                        AppState.navigate(4);
+                    }
+                }
+                Row {
+                    label: "Open Data Folder";
+                    clickable: true;
+                    chevron: true;
+                    last: true;
+                    clicked => {
+                        AppState.open-data-folder();
+                    }
+                }
+            }
+            Rectangle { height: 14px; }
+            Text {
+                text: AppState.about;
+                font-size: 11px;
+                color: Theme.tertiary;
+                horizontal-alignment: center;
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Add server
+// ---------------------------------------------------------------------------
+
+component AddPage inherits Rectangle {
+    background: Theme.bg;
+    ScrollView {
+        content-width: self.visible-width;
+        content-height: col.preferred-height;
+        col := VerticalLayout {
+            width: root.width;
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-bottom: 18px;
+
+            SectionHeader { text: "Paste a Link"; }
+            Card {
+                Rectangle {
+                    height: 124px;
+                    TextInput {
+                        x: 12px;
+                        y: 10px;
+                        width: parent.width - 24px;
+                        height: parent.height - 20px;
+                        text <=> AppState.import-text;
+                        single-line: false;
+                        wrap: char-wrap;
+                        font-size: 11px;
+                        font-family: Theme.mono;
+                        color: Theme.label;
+                    }
+                    if AppState.import-text == "": Text {
+                        x: 12px;
+                        y: 10px;
+                        width: parent.width - 24px;
+                        text: "vless://…\n\nYou can also paste several links, a base64 subscription or a Clash config.";
+                        wrap: word-wrap;
+                        font-size: 12px;
+                        color: Theme.tertiary;
+                    }
+                }
+            }
+            HorizontalLayout {
+                padding-top: 10px;
+                spacing: 8px;
+                alignment: end;
+                PushButton {
+                    text: "Paste";
+                    clicked => {
+                        AppState.import-paste();
+                    }
+                }
+                PushButton {
+                    text: "Add Server";
+                    primary: true;
+                    enabled: AppState.import-text != "";
+                    clicked => {
+                        AppState.import-submit();
+                    }
+                }
+            }
+            if AppState.import-message != "": HorizontalLayout {
+                padding-top: 10px;
+                padding-left: 6px;
+                padding-right: 6px;
+                Text {
+                    text: AppState.import-message;
+                    color: AppState.import-ok ? Theme.green : Theme.red;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                }
+            }
+
+            SectionHeader { text: "Coming from Clash Verge?"; }
+            Card {
+                Row {
+                    label: "Import from Clash Verge Rev";
+                    sub: "Copies the VLESS servers from your profiles";
+                    clickable: true;
+                    chevron: true;
+                    last: true;
+                    clicked => {
+                        AppState.import-clash();
+                    }
+                }
+            }
+            Footer {
+                text: "Supports VLESS with REALITY or TLS, over TCP, XHTTP, gRPC or WebSocket.";
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Server detail
+// ---------------------------------------------------------------------------
+
+component DetailPage inherits Rectangle {
+    background: Theme.bg;
+    ScrollView {
+        content-width: self.visible-width;
+        content-height: col.preferred-height;
+        col := VerticalLayout {
+            width: root.width;
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-bottom: 18px;
+
+            SectionHeader { text: "Name"; }
+            Card {
+                Rectangle {
+                    height: 38px;
+                    TextInput {
+                        x: 14px;
+                        width: parent.width - 28px;
+                        height: 100%;
+                        vertical-alignment: center;
+                        single-line: true;
+                        text <=> AppState.detail-name;
+                        font-size: 13px;
+                        color: Theme.label;
+                    }
+                }
+            }
+
+            SectionHeader { text: "Connection"; }
+            Card {
+                for kv[i] in AppState.detail-rows: Row {
+                    label: kv.key;
+                    last: i == AppState.detail-rows.length - 1;
+                    Trailing {
+                        Text {
+                            text: kv.value;
+                            color: Theme.secondary;
+                            font-size: 12px;
+                            overflow: elide;
+                            horizontal-alignment: right;
+                            max-width: 200px;
+                        }
+                    }
+                }
+            }
+
+            Rectangle { height: 18px; }
+            Card {
+                Row {
+                    label: "Copy Share Link";
+                    label-color: Theme.accent;
+                    clickable: true;
+                    clicked => {
+                        AppState.copy-link();
+                    }
+                }
+                Row {
+                    label: AppState.confirm-delete ? "Click Again to Delete" : "Delete Server";
+                    label-color: Theme.red;
+                    clickable: true;
+                    last: true;
+                    clicked => {
+                        if (AppState.confirm-delete) {
+                            AppState.confirm-delete = false;
+                            AppState.delete-server();
+                        } else {
+                            AppState.confirm-delete = true;
+                        }
+                    }
+                }
+            }
+            if AppState.detail-message != "": Footer {
+                text: AppState.detail-message;
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Log
+// ---------------------------------------------------------------------------
+
+component LogPage inherits Rectangle {
+    background: Theme.bg;
+    Card {
+        x: 16px;
+        y: 4px;
+        width: parent.width - 32px;
+        height: parent.height - 20px;
+        sv := ScrollView {
+            content-width: self.visible-width;
+            content-height: t.preferred-height + 20px;
+            content-y: min(0px, self.visible-height - self.content-height);
+            t := Text {
+                x: 10px;
+                y: 10px;
+                width: sv.visible-width - 20px;
+                text: AppState.log-text == "" ? "Nothing logged yet." : AppState.log-text;
+                wrap: char-wrap;
+                font-size: 10.5px;
+                font-family: Theme.mono;
+                color: Theme.secondary;
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Window
+// ---------------------------------------------------------------------------
+
+export component AppWindow inherits Window {
+    in property <image> app-icon;
+    title: "Veil";
+    icon: root.app-icon;
+    no-frame: true;
+    width: 360px;
+    height: 560px;
+    background: Theme.bg;
+    default-font-family: "Segoe UI";
+    default-font-size: 13px;
+
+    property <length> bar: 42px;
+
+    pure function page-x(p: int) -> length {
+        if (AppState.page == p) {
+            return 0px;
+        }
+        if (p == 0 || (p == 1 && AppState.page == 4)) {
+            return -root.width * 0.3;
+        }
+        return root.width;
+    }
+
+    FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                if (AppState.page != 0) {
+                    AppState.back();
+                } else {
+                    AppState.close-window();
+                }
+                return accept;
+            }
+            return reject;
+        }
+
+        Rectangle {
+            y: root.bar;
+            height: root.height - root.bar;
+            clip: true;
+
+            HomePage {
+                x: root.page-x(0);
+                width: parent.width;
+                height: parent.height;
+                animate x {
+                    duration: 300ms;
+                    easing: cubic-bezier(0.25, 0.8, 0.25, 1);
+                }
+            }
+            SettingsPage {
+                x: root.page-x(1);
+                width: parent.width;
+                height: parent.height;
+                animate x {
+                    duration: 300ms;
+                    easing: cubic-bezier(0.25, 0.8, 0.25, 1);
+                }
+            }
+            AddPage {
+                x: root.page-x(2);
+                width: parent.width;
+                height: parent.height;
+                animate x {
+                    duration: 300ms;
+                    easing: cubic-bezier(0.25, 0.8, 0.25, 1);
+                }
+            }
+            DetailPage {
+                x: root.page-x(3);
+                width: parent.width;
+                height: parent.height;
+                animate x {
+                    duration: 300ms;
+                    easing: cubic-bezier(0.25, 0.8, 0.25, 1);
+                }
+            }
+            LogPage {
+                x: root.page-x(4);
+                width: parent.width;
+                height: parent.height;
+                animate x {
+                    duration: 300ms;
+                    easing: cubic-bezier(0.25, 0.8, 0.25, 1);
+                }
+            }
+        }
+
+        // Unified title bar, macOS style.
+        Rectangle {
+            y: 0px;
+            height: root.bar;
+            background: Theme.bg;
+
+            WindowMoveArea { }
+
+            TrafficLights {
+                x: 14px;
+                y: (parent.height - self.height) / 2;
+                close => {
+                    AppState.close-window();
+                }
+                minimize => {
+                    AppState.minimize-window();
+                }
+            }
+
+            if AppState.page != 0: IconButton {
+                x: 76px;
+                y: (parent.height - self.height) / 2;
+                icon: Icons.chevron-left;
+                tint: Theme.label;
+                icon-size: 15px;
+                clicked => {
+                    AppState.back();
+                }
+            }
+
+            Text {
+                x: 110px;
+                width: parent.width - 220px;
+                height: parent.height;
+                text: AppState.page == 0 ? "Veil" : AppState.page == 1 ? "Settings" : AppState.page == 2 ? "Add Server" : AppState.page == 3 ? AppState.detail-name : "Xray Log";
+                font-size: 13px;
+                font-weight: 600;
+                color: Theme.label;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            if AppState.page == 0: IconButton {
+                x: parent.width - self.width - 12px;
+                y: (parent.height - self.height) / 2;
+                icon: Icons.sliders;
+                clicked => {
+                    AppState.navigate(1);
+                }
+            }
+
+            if AppState.page == 4: TextButton {
+                x: parent.width - self.width - 12px;
+                y: (parent.height - self.height) / 2;
+                text: "Copy";
+                clicked => {
+                    AppState.copy-log();
+                }
+            }
+        }
+    }
+}

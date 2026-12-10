@@ -1,0 +1,64 @@
+[package]
+name = "veil"
+version = "1.0.0"
+edition = "2021"
+description = "A small, fast VLESS + REALITY client for Windows, powered by Xray-core"
+license = "MIT"
+repository = "https://github.com/Pie624/veil"
+build = "build.rs"
+
+[[bin]]
+name = "Veil"
+path = "src/main.rs"
+
+# The `veil` terminal command; packaged as veil.com next to Veil.exe.
+[[bin]]
+name = "veil-cli"
+path = "src/cli.rs"
+
+[dependencies]
+slint = { version = "=1.19.1", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "backend-winit",
+    "renderer-software",
+    "unstable-winit-030",
+] }
+tray-icon = { version = "0.28", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+base64 = "0.22"
+winreg = "0.56"
+arboard = { version = "3", default-features = false }
+# Already compiled in through Slint; used to read custom icon images.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "ico", "gif", "webp"] }
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Networking_WinInet",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Pipes",
+    "Win32_System_IO",
+    "Win32_System_Com",
+    "Win32_System_Console",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Shell",
+    "Win32_UI_Controls_Dialogs",
+] }
+
+[build-dependencies]
+slint-build = "=1.19.1"
+embed-resource = "3"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true
+panic = "abort"

@@ -4,6 +4,10 @@ A small, fast **VLESS + REALITY** client for Windows with a clean, macOS-style i
 Veil runs the official [Xray-core](https://github.com/XTLS/Xray-core) and stays out of the way with
 no web view, no Electron, and no CPU use at all while it sits in the tray.
 
+<p align="center">
+  <img src="docs/screenshots/hero.png" width="760" alt="Veil connected, in light and dark mode">
+</p>
+
 - **One button.** Connect and disconnect from a big power button, the tray icon, or the terminal.
 - **Light on old laptops.** It draws on the CPU (no GPU driver overhead): about 25 MB of RAM
   and 0% CPU when idle. Built for machines like an i5-7200U with integrated graphics.
@@ -18,6 +22,16 @@ no web view, no Electron, and no CPU use at all while it sits in the tray.
 
 Supports VLESS with REALITY or TLS over TCP (incl. `xtls-rprx-vision`), XHTTP, gRPC,
 WebSocket and HTTPUpgrade.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/settings-light.png" width="360" alt="Settings"><br><sub>Settings</sub></td>
+    <td align="center"><img src="docs/screenshots/add-server.png" width="360" alt="Add Server"><br><sub>Add a server or import from Clash Verge Rev</sub></td>
+  </tr>
+</table>
+
+<sub>Screenshots are rendered from the real UI with demo data:
+`cargo run --release --example screenshots`.</sub>
 
 ## Install
 
@@ -78,6 +92,18 @@ starts the console program (which can print) while double-clicking still opens t
 | `src/sys.rs` | System proxy, job object, single instance, autostart, elevation, PATH |
 | `src/icon.rs`, `src/icon_draw.rs` | Custom icons and the built-in procedural icon |
 | `src/ipc.rs`, `src/cli.rs` | Named-pipe control channel and the `veil` command |
+
+## Instructions for AI agents
+
+Working on Veil with an AI coding agent (Claude Code, Codex, Cursor, Copilot…)? Point it at
+[**AGENTS.md**](AGENTS.md); Claude Code picks it up automatically through `CLAUDE.md`. It covers:
+
+- build, test, package and screenshot commands, and how to run from `target\release`;
+- a map of the code and how connect, stop, stats, the terminal pipe and TUN elevation work;
+- ground rules: keep idle CPU at 0%, never log or commit server links or keys, test headlessly
+  with `veil` commands, undo proxy/TUN/PATH changes, and ask a human before anything needs UAC;
+- known Slint and Windows gotchas, the release checklist, and how an agent can *operate* Veil
+  (`veil status` exit codes, the local SOCKS5/HTTP ports) without touching settings.
 
 ## Licenses
 

@@ -143,7 +143,26 @@ fn finish(code: i32, text: &str) -> i32 {
     code
 }
 
+/// Our stdin/stdout/stderr may be pipes owned by whoever ran `veil` (e.g. `$x = veil on` in
+/// PowerShell). If Veil inherited them, that caller would wait until Veil exits, so make
+/// them non-inheritable before starting it.
+fn keep_handles_private() {
+    use windows_sys::Win32::Foundation::{SetHandleInformation, HANDLE_FLAG_INHERIT, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::System::Console::{
+        GetStdHandle, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE,
+    };
+    for which in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
+        unsafe {
+            let h = GetStdHandle(which);
+            if !h.is_null() && h != INVALID_HANDLE_VALUE {
+                SetHandleInformation(h, HANDLE_FLAG_INHERIT, 0);
+            }
+        }
+    }
+}
+
 fn launch(tray: bool) -> Result<(), String> {
+    keep_handles_private();
     let exe = std::env::current_exe()
         .map_err(|e| e.to_string())?
         .with_file_name("Veil.exe");

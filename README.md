@@ -54,7 +54,7 @@ prompt; with **Launch at Login** on, it then starts through Task Scheduler so yo
 at every sign-in. While TUN is on, DNS goes through the tunnel, IPv6 is blocked rather than
 leaking around it, and captive-portal (Wi-Fi sign-in) pages won't load, so sign in first.
 
-## Build
+## Build it yourself
 
 Requires Windows, [Rust](https://rustup.rs) (MSVC toolchain) and the Visual Studio Build Tools.
 

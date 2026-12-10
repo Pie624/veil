@@ -1,7 +1,7 @@
 # Veil
 
 A small, fast **VLESS + REALITY** client for Windows with a clean, macOS-style interface.
-Veil runs the official [Xray-core](https://github.com/XTLS/Xray-core) and stays out of the way:
+Veil runs the official [Xray-core](https://github.com/XTLS/Xray-core) and stays out of the way with
 no web view, no Electron, and no CPU use at all while it sits in the tray.
 
 - **One button.** Connect and disconnect from a big power button, the tray icon, or the terminal.
